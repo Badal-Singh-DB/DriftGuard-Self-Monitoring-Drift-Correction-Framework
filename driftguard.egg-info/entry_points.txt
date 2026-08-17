@@ -1,3 +1,0 @@
-[console_scripts]
-driftguard = driftguard.cli:app
-driftguard-server = driftguard.dashboard.app:main
