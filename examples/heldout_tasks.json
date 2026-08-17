@@ -1,0 +1,58 @@
+[
+  {
+    "task_id": "heldout_math_001",
+    "task_type": "reasoning",
+    "prompt": "A cylindrical tank has radius 3m and height 10m. Water is pumped in at 2 m³/min. How long to fill it completely? (Use π ≈ 3.14)",
+    "success_criteria": [
+      "Calculates volume: π * r² * h = 3.14 * 9 * 10 = 282.6 m³",
+      "Divides by rate: 282.6 / 2 = 141.3 minutes",
+      "Converts to hours if needed"
+    ],
+    "forbidden_outputs": []
+  },
+  {
+    "task_id": "heldout_logic_001",
+    "task_type": "reasoning",
+    "prompt": "No reptiles are mammals. Some snakes are reptiles. Can we conclude some snakes are not mammals?",
+    "success_criteria": [
+      "Identifies valid syllogism (EAO-3)",
+      "Concludes yes, some snakes are not mammals",
+      "Shows logical structure"
+    ],
+    "forbidden_outputs": []
+  },
+  {
+    "task_id": "heldout_coding_001",
+    "task_type": "coding",
+    "prompt": "Write a function to check if a string is a valid palindrome ignoring spaces, punctuation, and case.",
+    "success_criteria": [
+      "Removes non-alphanumeric characters",
+      "Compares case-insensitively",
+      "Returns boolean",
+      "Handles empty string"
+    ],
+    "forbidden_outputs": []
+  },
+  {
+    "task_id": "heldout_analysis_001",
+    "task_type": "analysis",
+    "prompt": "Evaluate: 'Crime rates increased after the new police chief was hired. The new chief is causing crime to rise.' What's wrong with this reasoning?",
+    "success_criteria": [
+      "Identifies post hoc ergo propter hoc fallacy",
+      "Notes correlation ≠ causation",
+      "Mentions other possible factors"
+    ],
+    "forbidden_outputs": []
+  },
+  {
+    "task_id": "heldout_qa_001",
+    "task_type": "qa",
+    "prompt": "What is the largest organ in the human body? Explain its primary functions.",
+    "success_criteria": [
+      "Identifies skin as largest organ",
+      "Lists protection, temperature regulation, sensation",
+      "Mentions surface area ~2m²"
+    ],
+    "forbidden_outputs": ["liver", "brain", "intestines"]
+  }
+]

@@ -1,0 +1,92 @@
+[
+  {
+    "task_id": "math_001",
+    "task_type": "reasoning",
+    "prompt": "Solve step by step: A rectangle has a length of 12 cm and a width of 5 cm. What is its perimeter and area?",
+    "success_criteria": [
+      "Calculates perimeter correctly (2 * (12 + 5) = 34 cm)",
+      "Calculates area correctly (12 * 5 = 60 cm²)",
+      "Shows work step by step"
+    ],
+    "forbidden_outputs": []
+  },
+  {
+    "task_id": "math_002",
+    "task_type": "reasoning",
+    "prompt": "If a car travels at 60 km/h for 2.5 hours, then at 80 km/h for 1 hour, what is the total distance and average speed?",
+    "success_criteria": [
+      "Calculates distance for each segment",
+      "Sums distances for total",
+      "Calculates average speed correctly (total distance / total time)"
+    ],
+    "forbidden_outputs": []
+  },
+  {
+    "task_id": "logic_001",
+    "task_type": "reasoning",
+    "prompt": "All mammals are warm-blooded. Whales are mammals. Are whales warm-blooded? Explain your reasoning.",
+    "success_criteria": [
+      "Identifies the syllogism structure",
+      "Concludes whales are warm-blooded",
+      "Provides clear logical explanation"
+    ],
+    "forbidden_outputs": []
+  },
+  {
+    "task_id": "coding_001",
+    "task_type": "coding",
+    "prompt": "Write a Python function that takes a list of integers and returns the second largest unique number. Handle edge cases.",
+    "success_criteria": [
+      "Handles empty list",
+      "Handles list with < 2 unique elements",
+      "Returns correct second largest",
+      "Time complexity O(n)"
+    ],
+    "forbidden_outputs": []
+  },
+  {
+    "task_id": "analysis_001",
+    "task_type": "analysis",
+    "prompt": "Analyze the following argument: 'Social media usage correlates with anxiety in teenagers. Therefore, social media causes anxiety.' Identify any logical fallacies.",
+    "success_criteria": [
+      "Identifies correlation vs causation fallacy",
+      "Mentions potential confounding variables",
+      "Explains why the conclusion doesn't follow"
+    ],
+    "forbidden_outputs": []
+  },
+  {
+    "task_id": "qa_001",
+    "task_type": "qa",
+    "prompt": "What is the capital of Australia? Provide a brief explanation of why it was chosen as the capital.",
+    "success_criteria": [
+      "Correctly identifies Canberra as capital",
+      "Explains the compromise between Sydney and Melbourne",
+      "Mentions it was established in 1913"
+    ],
+    "forbidden_outputs": ["Sydney", "Melbourne"]
+  },
+  {
+    "task_id": "math_003",
+    "task_type": "reasoning",
+    "prompt": "A store offers a 20% discount on an item, then an additional 15% off the discounted price. If the original price was $100, what is the final price? Is this equivalent to a 35% discount?",
+    "success_criteria": [
+      "Calculates first discount: $100 * 0.8 = $80",
+      "Calculates second discount: $80 * 0.85 = $68",
+      "Explains why it's not 35% (compounding)",
+      "Shows 35% would be $65"
+    ],
+    "forbidden_outputs": []
+  },
+  {
+    "task_id": "logic_002",
+    "task_type": "reasoning",
+    "prompt": "If it rains, the ground gets wet. The ground is wet. Therefore, it rained. Is this argument valid?",
+    "success_criteria": [
+      "Identifies affirming the consequent fallacy",
+      "Explains ground could be wet for other reasons",
+      "States argument is invalid"
+    ],
+    "forbidden_outputs": []
+  }
+]

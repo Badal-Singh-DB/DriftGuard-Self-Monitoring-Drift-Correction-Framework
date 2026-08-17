@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DriftGuard - LLM Self-Monitoring & Drift-Correction</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0a0f1a;
+            --bg-elevated: #111827;
+            --border: #1f2937;
+            --text: #f3f4f6;
+            --text-muted: #9ca3af;
+            --accent: #22d3ee;
+            --accent-dim: #06b6d4;
+            --success: #22c55e;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --purple: #a855f7;
+        }
+        * { font-family: 'Inter', sans-serif; }
+        .font-mono { font-family: 'JetBrains Mono', monospace; }
+        body { background: var(--bg); color: var(--text); }
+        .bg-elevated { background: var(--bg-elevated); }
+        .border-subtle { border-color: var(--border); }
+        .text-muted { color: var(--text-muted); }
+        .accent { color: var(--accent); }
+        .accent-bg { background: var(--accent); }
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent) 0%, var(--accent-dim) 100%);
+            color: var(--bg);
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+        .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(34, 211, 238, 0.4); }
+        .btn-primary:active { transform: translateY(0); }
+        .card { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 12px; }
+        .input-field {
+            background: var(--bg); border: 1px solid var(--border); color: var(--text);
+            border-radius: 8px; padding: 12px 16px; width: 100%;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .input-field:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.1); }
+        .badge { padding: 4px 10px; border-radius: 9999px; font-size: 0.75rem; font-weight: 600; }
+        .badge-success { background: rgba(34, 197, 94, 0.2); color: var(--success); }
+        .badge-warning { background: rgba(245, 158, 11, 0.2); color: var(--warning); }
+        .badge-danger { background: rgba(239, 68, 68, 0.2); color: var(--danger); }
+        .badge-info { background: rgba(34, 211, 238, 0.2); color: var(--accent); }
+        .trace-step { animation: fadeIn 0.3s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .pulse { animation: pulse 2s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        .drift-bar { height: 8px; border-radius: 4px; background: var(--border); overflow: hidden; }
+        .drift-fill { height: 100%; border-radius: 4px; transition: width 0.5s ease, background 0.3s; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg); }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+    </style>
+</head>
+<body class="min-h-screen">
+    <div class="max-w-7xl mx-auto px-4 py-8">
+        <!-- Header -->
+        <header class="mb-8">
+            <div class="flex items-center justify-between flex-wrap gap-4">
+                <div>
+                    <h1 class="text-3xl font-bold flex items-center gap-3">
+                        <svg class="w-10 h-10 accent" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                        </svg>
+                        DriftGuard
+                    </h1>
+                    <p class="text-muted mt-1">Self-Monitoring & Drift-Correction Framework for LLM Reasoning</p>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div id="connection-status" class="flex items-center gap-2 text-sm text-muted">
+                        <span class="w-2 h-2 rounded-full bg-danger" id="status-dot"></span>
+                        <span id="status-text">Disconnected</span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Left Panel: Configuration -->
+            <div class="lg:col-span-1 space-y-6">
+                <div class="card p-6">
+                    <h2 class="text-lg font-semibold mb-4 flex items-center gap-2">
+                        <svg class="w-5 h-5 accent" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                        </svg>
+                        Task Configuration
+                    </h2>
+                    <form id="config-form" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium mb-2">Task ID</label>
+                            <input type="text" name="task_id" class="input-field font-mono" value="task_001" required>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">Task Type</label>
+                            <select name="task_type" class="input-field">
+                                <option value="reasoning">Mathematical Reasoning</option>
+                                <option value="coding">Code Generation</option>
+                                <option value="analysis">Text Analysis</option>
+                                <option value="qa">Question Answering</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">Prompt</label>
+                            <textarea name="prompt" class="input-field font-mono min-h-[150px]" rows="6" required>Solve the following problem step by step:
+
+If a train travels at 60 mph for 2 hours, then at 80 mph for 1.5 hours, what is the total distance traveled?</textarea>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">Success Criteria (one per line)</label>
+                            <textarea name="success_criteria" class="input-field font-mono min-h-[80px]" rows="3">Calculates distance for each segment correctly
+Sums distances for total
+Provides final answer with units</textarea>
+                        </div>
+                        <div class="flex items-center gap-4">
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" name="enable_perturbations" class="w-4 h-4 accent-bg border-border rounded" checked>
+                                <span class="text-sm">Enable Perturbations</span>
+                            </label>
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" name="enable_correction" class="w-4 h-4 accent-bg border-border rounded" checked>
+                                <span class="text-sm">Enable Correction</span>
+                            </label>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">Max Correction Loops</label>
+                            <input type="number" name="max_loops" class="input-field w-24" value="3" min="1" max="10">
+                        </div>
+                        <button type="submit" class="btn-primary w-full py-3 rounded-lg text-lg">
+                            <span id="run-btn-text">Run DriftGuard</span>
+                            <svg id="run-btn-spinner" class="w-5 h-5 ml-2 hidden animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                            </svg>
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Quick Stats -->
+                <div class="card p-6">
+                    <h3 class="font-semibold mb-4">Session Stats</h3>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="text-center p-3 bg-bg rounded-lg">
+                            <div id="stat-runs" class="text-2xl font-bold accent">0</div>
+                            <div class="text-xs text-muted">Runs</div>
+                        </div>
+                        <div class="text-center p-3 bg-bg rounded-lg">
+                            <div id="stat-recovered" class="text-2xl font-bold" style="color: var(--success)">0</div>
+                            <div class="text-xs text-muted">Recovered</div>
+                        </div>
+                        <div class="text-center p-3 bg-bg rounded-lg">
+                            <div id="stat-drift" class="text-2xl font-bold" style="color: var(--warning)">0</div>
+                            <div class="text-xs text-muted">Drift Detected</div>
+                        </div>
+                        <div class="text-center p-3 bg-bg rounded-lg">
+                            <div id="stat-loops" class="text-2xl font-bold" style="color: var(--purple)">0</div>
+                            <div class="text-xs text-muted">Avg Loops</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel: Results -->
+            <div class="lg:col-span-2 space-y-6">
+                <!-- Drift Overview -->
+                <div class="card p-6" id="results-panel" style="display: none;">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-lg font-semibold">Drift Analysis</h2>
+                        <div class="flex items-center gap-2">
+                            <span class="badge badge-info" id="run-id">Run: -</span>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+                        <div class="bg-bg rounded-lg p-4">
+                            <div class="text-sm text-muted">Final Drift Score</div>
+                            <div class="flex items-center gap-3 mt-1">
+                                <div class="flex-1 drift-bar">
+                                    <div id="drift-bar-fill" class="drift-fill" style="width: 0%; background: var(--success)"></div>
+                                </div>
+                                <div id="drift-score" class="font-mono text-lg font-semibold w-16 text-right">0.00</div>
+                            </div>
+                        </div>
+                        <div class="bg-bg rounded-lg p-4">
+                            <div class="text-sm text-muted">Drift Category</div>
+                            <div id="drift-category" class="font-medium text-lg">None</div>
+                        </div>
+                        <div class="bg-bg rounded-lg p-4">
+                            <div class="text-sm text-muted">Correction Loops</div>
+                            <div id="correction-loops" class="font-medium text-lg">0</div>
+                        </div>
+                        <div class="bg-bg rounded-lg p-4">
+                            <div class="text-sm text-muted">Status</div>
+                            <div id="recovery-status" class="badge badge-info">Pending</div>
+                        </div>
+                    </div>
+
+                    <!-- Tabs -->
+                    <div class="border-b border-border">
+                        <nav class="flex gap-1" aria-label="Tabs">
+                            <button class="tab-btn px-4 py-2 text-sm font-medium text-muted hover:text-white border-b-2 border-transparent -mb-px transition-colors active" data-tab="trace">Reasoning Trace</button>
+                            <button class="tab-btn px-4 py-2 text-sm font-medium text-muted hover:text-white border-b-2 border-transparent -mb-px transition-colors" data-tab="corrections">Correction Loops</button>
+                            <button class="tab-btn px-4 py-2 text-sm font-medium text-muted hover:text-white border-b-2 border-transparent -mb-px transition-colors" data-tab="perturbations">Perturbations</button>
+                            <button class="tab-btn px-4 py-2 text-sm font-medium text-muted hover:text-white border-b-2 border-transparent -mb-px transition-colors" data-tab="details">Details</button>
+                        </nav>
+                    </div>
+
+                    <!-- Tab Panels -->
+                    <div class="mt-4">
+                        <div id="tab-trace" class="tab-panel">
+                            <div class="bg-bg rounded-lg p-4 max-h-[400px] overflow-y-auto font-mono text-sm leading-relaxed" id="trace-content"></div>
+                        </div>
+                        <div id="tab-corrections" class="tab-panel hidden">
+                            <div class="space-y-4" id="corrections-content"></div>
+                        </div>
+                        <div id="tab-perturbations" class="tab-panel hidden">
+                            <div class="space-y-4" id="perturbations-content"></div>
+                        </div>
+                        <div id="tab-details" class="tab-panel hidden">
+                            <pre class="bg-bg rounded-lg p-4 max-h-[400px] overflow-y-auto font-mono text-sm" id="details-content"></pre>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Empty State -->
+                <div id="empty-state" class="card p-12 text-center">
+                    <svg class="w-16 h-16 mx-auto text-muted mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                    </svg>
+                    <h3 class="text-lg font-medium mb-2">No Results Yet</h3>
+                    <p class="text-muted">Configure a task and click "Run DriftGuard" to start analysis</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // WebSocket connection
+        const ws = new WebSocket(`ws://${location.host}/ws`);
+        const statusDot = document.getElementById('status-dot');
+        const statusText = document.getElementById('status-text');
+
+        ws.onopen = () => {
+            statusDot.className = 'w-2 h-2 rounded-full bg-success';
+            statusText.textContent = 'Connected';
+        };
+        ws.onclose = () => {
+            statusDot.className = 'w-2 h-2 rounded-full bg-danger';
+            statusText.textContent = 'Disconnected';
+        };
+
+        // Form submission
+        const form = document.getElementById('config-form');
+        const runBtnText = document.getElementById('run-btn-text');
+        const runBtnSpinner = document.getElementById('run-btn-spinner');
+        const emptyState = document.getElementById('empty-state');
+        const resultsPanel = document.getElementById('results-panel');
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = new FormData(form);
+            const data = Object.fromEntries(formData);
+            data.success_criteria = data.success_criteria.split('\n').filter(s => s.trim());
+            data.enable_perturbations = data.enable_perturbations === 'on';
+            data.enable_correction = data.enable_correction === 'on';
+            data.max_loops = parseInt(data.max_loops);
+
+            runBtnText.textContent = 'Running...';
+            runBtnSpinner.classList.remove('hidden');
+            form.querySelector('button').disabled = true;
+
+            try {
+                const res = await fetch('/api/run', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await res.json();
+                displayResults(result);
+            } catch (err) {
+                console.error(err);
+                alert('Error running DriftGuard');
+            } finally {
+                runBtnText.textContent = 'Run DriftGuard';
+                runBtnSpinner.classList.add('hidden');
+                form.querySelector('button').disabled = false;
+            }
+        });
+
+        // Tab switching
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active', 'border-accent', 'text-white'));
+                btn.classList.add('active', 'border-accent', 'text-white');
+                document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+                document.getElementById(`tab-${btn.dataset.tab}`).classList.remove('hidden');
+            });
+        });
+
+        function displayResults(r) {
+            emptyState.style.display = 'none';
+            resultsPanel.style.display = 'block';
+
+            document.getElementById('run-id').textContent = `Run: ${r.run_id}`;
+            document.getElementById('drift-score').textContent = r.final_drift?.drift_score?.toFixed(2) ?? '0.00';
+            const score = r.final_drift?.drift_score ?? 0;
+            const fill = document.getElementById('drift-bar-fill');
+            fill.style.width = `${Math.min(100, score * 100)}%`;
+            if (score < 0.3) fill.style.background = 'var(--success)';
+            else if (score < 0.6) fill.style.background = 'var(--warning)';
+            else fill.style.background = 'var(--danger)';
+
+            document.getElementById('drift-category').textContent = r.final_drift?.category ?? 'None';
+            document.getElementById('correction-loops').textContent = r.corrections?.length ?? 0;
+            const status = document.getElementById('recovery-status');
+            status.textContent = r.recovered ? 'Recovered' : 'Failed';
+            status.className = `badge ${r.recovered ? 'badge-success' : 'badge-danger'}`;
+
+            // Trace
+            document.getElementById('trace-content').innerHTML = formatTrace(r.initial_trace);
+
+            // Corrections
+            const corrDiv = document.getElementById('corrections-content');
+            corrDiv.innerHTML = (r.corrections || []).map((c, i) => `
+                <div class="card p-4 border-l-4 ${c.corrected ? 'border-success' : 'border-warning'}">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="font-medium">Loop ${c.loop_index + 1}</span>
+                        <span class="badge ${c.corrected ? 'badge-success' : 'badge-warning'}">${c.corrected ? 'Corrected' : 'Partial'}</span>
+                    </div>
+                    <div class="text-sm text-muted mb-2">${c.notes}</div>
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <div><span class="text-muted">Before:</span> <span class="font-mono">${c.drift_before.drift_score.toFixed(2)} (${c.drift_before.category})</span></div>
+                        <div><span class="text-muted">After:</span> <span class="font-mono">${c.drift_after.drift_score.toFixed(2)} (${c.drift_after.category})</span></div>
+                    </div>
+                </div>
+            `).join('');
+
+            // Perturbations
+            const pertDiv = document.getElementById('perturbations-content');
+            pertDiv.innerHTML = (r.perturbations || []).map(p => `
+                <div class="card p-4">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="font-medium capitalize">${p.kind.replace('_', ' ')}</span>
+                        <span class="badge badge-info">${(p.severity * 100).toFixed(0)}% severity</span>
+                    </div>
+                    <div class="text-sm text-muted">${p.description}</div>
+                    <div class="mt-2 text-xs text-muted">Expected drift: ${p.expected_target_drift}</div>
+                </div>
+            `).join('');
+
+            // Details
+            document.getElementById('details-content').textContent = JSON.stringify(r, null, 2);
+
+            // Update stats
+            updateStats(r);
+        }
+
+        function formatTrace(trace) {
+            if (!trace) return '<span class="text-muted">No trace available</span>';
+            const lines = trace.split('\n').filter(l => l.trim());
+            return lines.map((line, i) => `
+                <div class="trace-step flex gap-3 py-1 border-l-2 border-border pl-3 ${line.includes('Final') ? 'text-success font-medium' : ''}">
+                    <span class="text-muted font-mono w-8">${i + 1}.</span>
+                    <span>${escapeHtml(line)}</span>
+                </div>
+            `).join('');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        let runCount = 0, recoveredCount = 0, driftCount = 0, loopSum = 0;
+        function updateStats(r) {
+            runCount++;
+            if (r.recovered) recoveredCount++;
+            if (r.final_drift?.drifted) driftCount++;
+            loopSum += r.corrections?.length ?? 0;
+
+            document.getElementById('stat-runs').textContent = runCount;
+            document.getElementById('stat-recovered').textContent = recoveredCount;
+            document.getElementById('stat-drift').textContent = driftCount;
+            document.getElementById('stat-loops').textContent = (loopSum / runCount).toFixed(1);
+        }
+    </script>
+</body>
+</html>
